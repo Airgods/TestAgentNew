@@ -6,10 +6,19 @@ import ast
 import json
 import operator
 from datetime import datetime, timezone
+from pathlib import Path
 
+from tools.file_tools import register_file_tools
 from tools.registry import ToolRegistry
+from tools.search_tool import register_search_tool
+from tools.terminal_tool import register_terminal_tool
 
 PHASE1_TOOLSET = ("calculate", "get_utc_time")
+DEV_TOOLSET = PHASE1_TOOLSET + ("run_command", "read_file", "write_file", "list_dir")
+# memory_search is registered separately when an FTS5-capable provider is
+# supplied to register_toolset(...). It is not part of the static toolset
+# counts because it depends on runtime persistence configuration.
+SEARCH_TOOL = "memory_search"
 
 
 def _safe_calculate(expression: str) -> float:
@@ -78,8 +87,30 @@ def register_phase1_tools(registry: ToolRegistry) -> None:
     )
 
 
-def register_toolset(registry: ToolRegistry, toolset: str = "phase1") -> None:
+def register_dev_tools(registry: ToolRegistry, agent_home: Path) -> None:
+    """Phase 1 demo tools plus terminal/file backends."""
+    register_phase1_tools(registry)
+    register_terminal_tool(registry, agent_home)
+    register_file_tools(registry, agent_home)
+
+
+def register_toolset(
+    registry: ToolRegistry,
+    toolset: str = "phase1",
+    *,
+    agent_home: Path | None = None,
+    memory_provider=None,
+    session_id: str | None = None,
+) -> None:
     if toolset == "phase1":
         register_phase1_tools(registry)
+    elif toolset == "dev":
+        if agent_home is None:
+            raise ValueError("dev toolset requires agent_home")
+        register_dev_tools(registry, agent_home)
     else:
         raise ValueError(f"Unknown toolset: {toolset}")
+    if memory_provider is not None and session_id is not None:
+        register_search_tool(
+            registry, memory_provider, session_id=session_id
+        )

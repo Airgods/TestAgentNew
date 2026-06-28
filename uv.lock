@@ -617,6 +617,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "openai" },
+    { name = "pytest" },
     { name = "python-dotenv" },
 ]
 
@@ -631,6 +632,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "openai", specifier = ">=1.0.0" },
+    { name = "pytest", specifier = ">=9.1.0" },
     { name = "python-dotenv", specifier = ">=1.0.0" },
 ]
 

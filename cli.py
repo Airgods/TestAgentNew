@@ -3,58 +3,48 @@
 
 from __future__ import annotations
 
-import os
 import sys
 from typing import List
 
-from openai import OpenAI
-
-from agent.conversation_loop import Agent
-from agent.transports.chat_completions import OpenAIChatTransport
+from agent_factory import build_agent
 from config import load_config
-from toolsets import register_toolset
-from tools.registry import ToolRegistry
 
 
-def build_client() -> OpenAI:
-    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
-    if not api_key:
-        print("Error: set OPENAI_API_KEY before running TestAgent", file=sys.stderr)
-        sys.exit(1)
-    base_url = os.environ.get("OPENAI_BASE_URL", "").strip() or None
-    return OpenAI(api_key=api_key, base_url=base_url)
+def _run_turn(agent, prompt: str, *, stream: bool) -> str:
+    if not stream:
+        return agent.run_turn(prompt)
 
+    print("Agent: ", end="", flush=True)
 
-def build_registry() -> ToolRegistry:
-    registry = ToolRegistry()
-    register_toolset(registry, "phase1")
-    return registry
+    def on_token(token: str) -> None:
+        print(token, end="", flush=True)
 
-
-def build_agent() -> Agent:
-    # Load the configuration
-    config = load_config()
-    # Build the tool registry
-    registry = build_registry()
-    # Build the client
-    client = build_client()
-    # Build the transport
-    transport = OpenAIChatTransport(client, model=config.model)
-    # Build the agent
-    return Agent(transport, registry, config)
+    reply = agent.run_turn(prompt, stream=True, on_token=on_token)
+    print()
+    return reply
 
 
 def main(argv: List[str] | None = None) -> int:
     argv = argv if argv is not None else sys.argv
-    agent = build_agent()
-    print("TestAgent — Phase 1 (tools: calculate, get_utc_time)")
+    config = load_config()
+    agent = build_agent(config)
+    print(f"TestAgent — toolset: {config.toolset}")
+    print(f"Workspace: {config.agent_home}")
+    if config.persist:
+        print(f"Session: {config.session_id} @ {config.agent_home / 'sessions.db'}")
+    else:
+        print("Session: (persistence disabled, in-memory only)")
+    print(f"Stream: {'on' if config.stream else 'off'}")
     print("Type 'quit' to exit.\n")
 
     if len(argv) > 1:
         prompt = " ".join(argv[1:]).strip()
         if prompt:
             print(f"You: {prompt}")
-            print(f"Agent: {agent.run_turn(prompt)}")
+            if config.stream:
+                _run_turn(agent, prompt, stream=True)
+            else:
+                print(f"Agent: {agent.run_turn(prompt)}")
             return 0
 
     while True:
@@ -67,8 +57,11 @@ def main(argv: List[str] | None = None) -> int:
             continue
         if user_input.lower() in {"quit", "exit", "/quit"}:
             break
-        reply = agent.run_turn(user_input)
-        print(f"Agent: {reply}\n")
+        if config.stream:
+            _run_turn(agent, user_input, stream=True)
+            print()
+        else:
+            print(f"Agent: {agent.run_turn(user_input)}\n")
 
     return 0
 
