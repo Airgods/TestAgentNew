@@ -1,0 +1,21 @@
+# Environment / secrets
+.env
+
+# uv
+.venv/
+venv/
+# NOTE: uv.lock SHOULD be committed for application projects to ensure
+# reproducible installs. Uncomment the next line only if you have a reason
+# to ignore it.
+# uv.lock
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# IDE
+.idea/
+.vscode/
